@@ -10,6 +10,20 @@ App de prueba en SwiftUI para experimentar con iOS. Su propósito es mostrar tus
 
 Para replicarlo se necesita una cuenta de desarrollador de Apple (y el certificado/provisioning profile correspondiente).
 
+## Token de GitHub
+
+- Tiene que ser un **PAT clásico** (`Settings → Developer settings → Tokens (classic)`) con el scope **`repo`** (opcionalmente `read:org`).
+- Los token **fine-grained** están limitados a **un solo propietario**: si se crean con tu cuenta como *resource owner* solo ven tus repos, y los de una organización no aparecen (ni con `/user/repos` ni con el historial). Para ese modelo haría falta un token por propietario y soporte en la app, que hoy no existe.
+- Si la organización usa **SAML SSO**, hay que autorizar el token desde la página de la organización.
+
+Qué muestra la app:
+
+- Todos los repos a los que el token tiene acceso: propios, colaboraciones y organizaciones (`affiliation=owner,collaborator,organization_member`), paginando de 100 en 100 con el header `Link`.
+- Si un repo no se puede leer, la tarjeta muestra el error real (403 sin scope, 404 sin acceso o 409 repo vacío) en vez de un "Sin commits recientes" genérico.
+- Los commits se piden en tandas de 5 para no activar el *secondary rate limit* de GitHub.
+- Un favorito se sigue mostrando aunque quede fuera de la lista paginada, porque se pide aparte por `owner/repo`.
+
+
 ## Archivos necesarios
 
 - `Development.p12` — certificado de firma (cifrado con contraseña)
@@ -31,7 +45,7 @@ Ambos se generan desde la cuenta de desarrollador de Apple (o un servicio de fir
 | `APPLE_CERT_PASSWORD` | contraseña del `.p12` |
 | `KEYCHAIN_PASSWORD` | contraseña del keychain temporal del runner (puede ser cualquiera) |
 
-El Personal Access Token de GitHub **no** es un secret del workflow: se pega directamente en la app (pestaña Ajustes) y se guarda en el Keychain del dispositivo, por lo que no queda embebido en el binario.
+El Personal Access Token de GitHub **no** es un secret del workflow: se pega directamente en la app (pestaña Ajustes) y se guarda en el Keychain del dispositivo, por lo que no queda embebido en el binario. Debe ser un **PAT clásico con scope `repo`** (ver [Token de GitHub](#token-de-github)).
 
 **Variables:**
 

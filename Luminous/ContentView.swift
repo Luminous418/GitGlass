@@ -135,6 +135,7 @@ struct CommitsView: View {
     @Environment(\.openURL) private var openURL
     @State private var repos: [Repo] = []
     @State private var commitsByRepo: [String: [CommitItem]] = [:]
+    @State private var commitErrors: [String: String] = [:]
     @State private var user: GitHubUser?
     @State private var loadState: LoadState = .loading
 
@@ -175,6 +176,7 @@ struct CommitsView: View {
                         RepoCard(
                             repo: repo,
                             commits: commitsByRepo[repo.fullName] ?? [],
+                            errorMessage: commitErrors[repo.fullName],
                             onOpenRepo: {
                                 if let url = URL(string: repo.htmlURL) {
                                     openURL(url)
@@ -210,20 +212,36 @@ struct CommitsView: View {
             }
 
             var commitsByRepo: [String: [CommitItem]] = [:]
-            await withTaskGroup(of: (String, [CommitItem]).self) { group in
-                for repo in repos {
-                    group.addTask {
-                        let commits = (try? await GitHubService.shared.fetchCommits(for: repo)) ?? []
-                        return (repo.fullName, commits)
+            var commitErrors: [String: String] = [:]
+
+            // Por tandas: pedir ~30 repos a la vez dispara el "secondary rate limit" de GitHub
+            // y deja repos sin commits sin motivo aparente.
+            for batch in repos.chunked(into: 5) {
+                await withTaskGroup(of: (String, Result<[CommitItem], Error>).self) { group in
+                    for repo in batch {
+                        group.addTask {
+                            do {
+                                let commits = try await GitHubService.shared.fetchCommits(for: repo)
+                                return (repo.fullName, .success(commits))
+                            } catch {
+                                return (repo.fullName, .failure(error))
+                            }
+                        }
                     }
-                }
-                for await (fullName, commits) in group {
-                    commitsByRepo[fullName] = commits
+                    for await (fullName, result) in group {
+                        switch result {
+                        case .success(let commits):
+                            commitsByRepo[fullName] = commits
+                        case .failure(let error):
+                            commitErrors[fullName] = error.localizedDescription
+                        }
+                    }
                 }
             }
 
             self.repos = repos
             self.commitsByRepo = commitsByRepo
+            self.commitErrors = commitErrors
             loadState = .loaded
         } catch {
             loadState = .failed(error.localizedDescription)
@@ -234,6 +252,7 @@ struct CommitsView: View {
 struct RepoCard: View {
     let repo: Repo
     let commits: [CommitItem]
+    let errorMessage: String?
     let onOpenRepo: () -> Void
     let onOpenCommit: (CommitItem) -> Void
 
@@ -269,7 +288,16 @@ struct RepoCard: View {
                 }
                 .buttonStyle(.plain)
 
-                if commits.isEmpty {
+                if let errorMessage {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text(errorMessage)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                } else if commits.isEmpty {
                     Text("Sin commits recientes")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -462,7 +490,28 @@ struct FavoritesView: View {
     private func load() async {
         loadState = .loading
         do {
-            let repos = try await GitHubService.shared.fetchRepos()
+            var repos = try await GitHubService.shared.fetchRepos()
+
+            // Un favorito puede quedarse fuera de la lista paginada (un repo de la org que lleva
+            // meses sin cambios). Se pide aparte por su nombre para que no desaparezca.
+            let known = Set(repos.map(\.fullName))
+            let missing = favoriteNames.filter { !known.contains($0) }
+
+            for batch in missing.chunked(into: 5) {
+                await withTaskGroup(of: Repo?.self) { group in
+                    for fullName in batch {
+                        group.addTask {
+                            try? await GitHubService.shared.fetchRepo(fullName: fullName)
+                        }
+                    }
+                    for await repo in group {
+                        if let repo {
+                            repos.append(repo)
+                        }
+                    }
+                }
+            }
+
             guard !repos.isEmpty else {
                 loadState = .empty
                 return
@@ -710,6 +759,10 @@ struct SettingsView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
 
+                                Text("Para ver repos de organizaciones usa un PAT clásico con el scope «repo»: un token fine-grained solo accede al propietario con el que se creó.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
                                 HStack(spacing: 12) {
                                     Button("Guardar") {
                                         GitHubAuth.token = pat
@@ -788,6 +841,16 @@ struct SettingsView: View {
                 pat = GitHubAuth.token
                 hasSavedPAT = !pat.isEmpty
             }
+        }
+    }
+}
+
+extension Array {
+    /// Trocea el array en tandas del tamaño indicado.
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return [self] }
+        return stride(from: 0, to: count, by: size).map { start in
+            Array(self[start..<Swift.min(start + size, count)])
         }
     }
 }

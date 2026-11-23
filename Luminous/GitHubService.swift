@@ -17,6 +17,11 @@ struct Repo: Decodable, Identifiable {
         case htmlURL = "html_url"
         case updatedAt = "updated_at"
     }
+
+    /// Dueño del repo: la parte izquierda de "owner/repo".
+    var ownerLogin: String {
+        fullName.split(separator: "/").first.map(String.init) ?? ""
+    }
 }
 
 struct GitHubUser: Decodable {
@@ -73,11 +78,7 @@ struct GitHubService {
 
     var hasToken: Bool { !token.isEmpty }
 
-    private func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
-        var url = base.appending(path: path)
-        if !query.isEmpty {
-            url.append(queryItems: query)
-        }
+    private func makeRequest(url: URL) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -86,21 +87,55 @@ struct GitHubService {
         return request
     }
 
+    private func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
+        var url = base.appending(path: path)
+        if !query.isEmpty {
+            url.append(queryItems: query)
+        }
+        return makeRequest(url: url)
+    }
+
     func fetchUser() async throws -> GitHubUser {
         let request = request("/user")
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response)
+        try validate(response, data: data)
         return try JSONDecoder().decode(GitHubUser.self, from: data)
     }
 
-    func fetchRepos() async throws -> [Repo] {
-        let request = request("/user/repos", query: [
+    /// Repos propios, en los que colaboras y los de las organizaciones a las que perteneces.
+    ///
+    /// Antes se pedían solo los 10 primeros y sin paginar, así que los repos de una org
+    /// se quedaban fuera de la lista. Ahora se recorre el header `Link` hasta el final.
+    func fetchRepos(perPage: Int = 100, maxPages: Int = 10) async throws -> [Repo] {
+        let query = [
+            URLQueryItem(name: "affiliation", value: "owner,collaborator,organization_member"),
+            URLQueryItem(name: "visibility", value: "all"),
             URLQueryItem(name: "sort", value: "updated"),
-            URLQueryItem(name: "per_page", value: "10")
-        ])
+            URLQueryItem(name: "per_page", value: "\(perPage)")
+        ]
+
+        var nextURL: URL? = request("/user/repos", query: query).url
+        var repos: [Repo] = []
+        var page = 0
+
+        while let url = nextURL, page < maxPages {
+            page += 1
+            let (data, response) = try await URLSession.shared.data(for: makeRequest(url: url))
+            try validate(response, data: data)
+            repos.append(contentsOf: try JSONDecoder().decode([Repo].self, from: data))
+            nextURL = (response as? HTTPURLResponse)?.nextPageURL
+        }
+
+        return repos
+    }
+
+    /// Un repo concreto por "owner/repo". Se usa en Favoritos para un favorito que
+    /// ya no aparece en la lista paginada (por ejemplo, un repo de la org sin cambios recientes).
+    func fetchRepo(fullName: String) async throws -> Repo {
+        let request = request("/repos/\(fullName)")
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response)
-        return try JSONDecoder().decode([Repo].self, from: data)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(Repo.self, from: data)
     }
 
     func fetchCommits(for repo: Repo, perPage: Int = 5) async throws -> [CommitItem] {
@@ -108,38 +143,84 @@ struct GitHubService {
             URLQueryItem(name: "per_page", value: "\(perPage)")
         ])
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response)
+        try validate(response, data: data)
         return try JSONDecoder().decode([CommitItem].self, from: data)
     }
 
-    private func validate(_ response: URLResponse) throws {
+    private func validate(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
+        guard !(200..<300).contains(http.statusCode) else { return }
+
+        let message = (try? JSONDecoder().decode(APIErrorMessage.self, from: data))?.message
+
         switch http.statusCode {
-        case 200..<300:
-            return
         case 401:
             throw GitHubError.unauthorized
-        case 403:
-            throw GitHubError.rateLimited
+        case 403, 429:
+            if http.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0" {
+                let resetAt = http.value(forHTTPHeaderField: "X-RateLimit-Reset")
+                    .flatMap { Double($0) }
+                    .map { Date(timeIntervalSince1970: $0) }
+                throw GitHubError.rateLimited(resetAt)
+            }
+            throw GitHubError.forbidden(message)
+        case 404:
+            throw GitHubError.notFound
+        case 409:
+            throw GitHubError.emptyRepository
         default:
-            throw GitHubError.other(http.statusCode)
+            throw GitHubError.other(http.statusCode, message)
         }
+    }
+}
+
+private struct APIErrorMessage: Decodable {
+    let message: String?
+}
+
+private extension HTTPURLResponse {
+    /// URL de la página siguiente según el header `Link` (`rel="next"`), si existe.
+    var nextPageURL: URL? {
+        guard let link = value(forHTTPHeaderField: "Link") else { return nil }
+        for part in link.split(separator: ",") where part.contains("rel=\"next\"") {
+            guard let open = part.firstIndex(of: "<"),
+                  let close = part.firstIndex(of: ">"),
+                  open < close else { continue }
+            return URL(string: String(part[part.index(after: open)..<close]))
+        }
+        return nil
     }
 }
 
 enum GitHubError: LocalizedError {
     case unauthorized
-    case rateLimited
-    case other(Int)
+    case rateLimited(Date?)
+    case forbidden(String?)
+    case notFound
+    case emptyRepository
+    case other(Int, String?)
 
     var errorDescription: String? {
         switch self {
         case .unauthorized:
             return "Token de GitHub no válido o sin permisos."
-        case .rateLimited:
-            return "Límite de peticiones de GitHub alcanzado."
-        case .other(let code):
-            return "Error de GitHub (código \(code))."
+        case .rateLimited(let resetAt):
+            if let resetAt {
+                let time = resetAt.formatted(date: .omitted, time: .shortened)
+                return "Límite de peticiones de GitHub alcanzado. Se restablece a las \(time)."
+            }
+            return "Límite de peticiones de GitHub alcanzado. Espera unos minutos."
+        case .forbidden(let message):
+            let base = "Sin permiso (403). ¿Falta el scope «repo» o la autorización SSO de la organización?"
+            guard let message, !message.isEmpty else { return base }
+            return "\(base) GitHub dice: \(message)"
+        case .notFound:
+            return "Sin acceso (404): el repo no existe o el token no puede leerlo (¿scope «repo»?)."
+        case .emptyRepository:
+            return "El repositorio está vacío (409)."
+        case .other(let code, let message):
+            guard let message, !message.isEmpty else { return "Error de GitHub (código \(code))." }
+            return "Error de GitHub (código \(code)): \(message)"
         }
     }
 }
