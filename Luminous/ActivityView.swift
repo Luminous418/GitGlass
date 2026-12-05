@@ -134,8 +134,12 @@ struct ActivityView: View {
             state = .failed("Pega tu token de GitHub en Ajustes.")
             return
         }
-        if model.repos.isEmpty {
-            await model.load()
+
+        // Si se abre la pestaña antes de que termine la carga del perfil, se espera sin fallar.
+        var waited = 0
+        while model.login.isEmpty && waited < 30 {
+            try? await Task.sleep(for: .milliseconds(200))
+            waited += 1
         }
         guard !model.login.isEmpty else {
             state = .failed("No se pudo leer el perfil de GitHub.")
@@ -146,8 +150,8 @@ struct ActivityView: View {
         errorText = nil
 
         do {
-            let events = try await GitHubService.shared.fetchEvents(login: model.login)
-            commits = Self.makeCommits(from: events)
+            let items = try await GitHubService.shared.fetchRecentCommits(login: model.login)
+            commits = Self.makeCommits(from: items)
         } catch {
             commits = []
             errorText = error.localizedDescription
@@ -157,10 +161,10 @@ struct ActivityView: View {
             let items = try await loadRepoIssues()
             issues = items
                 .filter { !$0.isPullRequest }
-                .sorted { $0.updatedAt > $1.updatedAt }
+                .sorted { (DateFormatting.parse($0.updatedAt) ?? .distantPast) > (DateFormatting.parse($1.updatedAt) ?? .distantPast) }
             pullRequests = items
                 .filter { $0.isPullRequest }
-                .sorted { $0.updatedAt > $1.updatedAt }
+                .sorted { (DateFormatting.parse($0.updatedAt) ?? .distantPast) > (DateFormatting.parse($1.updatedAt) ?? .distantPast) }
         } catch {
             issues = []
             pullRequests = []
@@ -196,27 +200,18 @@ struct ActivityView: View {
         return all
     }
 
-    private static func makeCommits(from events: [ActivityEvent]) -> [FeedCommit] {
-        var seen = Set<String>()
-        var result: [FeedCommit] = []
-
-        for event in events where event.type == "PushEvent" {
-            for commit in event.payload?.commits ?? [] {
-                let key = "\(event.repo.name)-\(commit.sha)"
-                guard seen.insert(key).inserted else { continue }
-                result.append(
-                    FeedCommit(
-                        id: key,
-                        repoName: event.repo.name,
-                        message: commit.message.components(separatedBy: "\n").first ?? commit.message,
-                        date: event.createdAt,
-                        htmlURL: "https://github.com/\(event.repo.name)/commit/\(commit.sha)"
-                    )
+    private static func makeCommits(from items: [CommitSearchItem]) -> [FeedCommit] {
+        items
+            .map { item in
+                FeedCommit(
+                    id: "\(item.repository.fullName)-\(item.sha)",
+                    repoName: item.repository.fullName,
+                    message: item.commit.message.components(separatedBy: "\n").first ?? item.commit.message,
+                    date: DateFormatting.parse(item.commit.author?.date) ?? .distantPast,
+                    htmlURL: item.htmlURL
                 )
             }
-        }
-
-        return Array(result.sorted { $0.date > $1.date }.prefix(100))
+            .sorted { $0.date > $1.date }
     }
 }
 
@@ -237,7 +232,7 @@ struct FeedCommitRow: View {
                 HStack(spacing: 6) {
                     Text(commit.repoName)
                     Text("·")
-                    Text(DateFormatting.relative(commit.date))
+                    Text(commit.date.formatted(.relative(presentation: .named)))
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

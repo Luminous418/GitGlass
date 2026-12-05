@@ -154,31 +154,39 @@ struct IssueItem: Decodable, Identifiable, Hashable {
     }
 }
 
-// MARK: - Eventos (feed de actividad)
+// MARK: - Búsqueda de commits
 
-struct ActivityEvent: Decodable, Identifiable {
-    let id: String
-    let type: String
-    let repo: EventRepo
-    let createdAt: String
-    let payload: Payload?
+struct CommitSearchResponse: Decodable {
+    let items: [CommitSearchItem]
+}
 
-    struct EventRepo: Decodable {
-        let name: String
-    }
-
-    struct Payload: Decodable {
-        let commits: [EventCommit]?
-    }
-
-    struct EventCommit: Decodable {
-        let sha: String
+struct CommitSearchItem: Decodable {
+    struct Commit: Decodable {
+        struct Author: Decodable {
+            let date: String
+        }
         let message: String
+        let author: Author?
     }
+
+    struct Repository: Decodable {
+        let fullName: String
+        let isPrivate: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case fullName = "full_name"
+            case isPrivate = "private"
+        }
+    }
+
+    let sha: String
+    let htmlURL: String
+    let commit: Commit
+    let repository: Repository
 
     enum CodingKeys: String, CodingKey {
-        case id, type, repo, payload
-        case createdAt = "created_at"
+        case sha, commit, repository
+        case htmlURL = "html_url"
     }
 }
 
@@ -187,7 +195,7 @@ struct FeedCommit: Identifiable, Hashable {
     let id: String
     let repoName: String
     let message: String
-    let date: String
+    let date: Date
     let htmlURL: String
 }
 

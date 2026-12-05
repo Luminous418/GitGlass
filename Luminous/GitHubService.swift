@@ -118,13 +118,18 @@ struct GitHubService {
 
     // MARK: - Actividad
 
-    /// Eventos recientes del usuario (los últimos ~90 días; 2 páginas = 200 eventos).
-    func fetchEvents(login: String, maxPages: Int = 2) async throws -> [ActivityEvent] {
-        try await fetchAll(
-            request("/users/\(login)/events", query: [URLQueryItem(name: "per_page", value: "100")]),
-            as: ActivityEvent.self,
-            maxPages: maxPages
-        )
+    /// Commits recientes de autoría del usuario. La búsqueda cubre privados y organizaciones,
+    /// y a diferencia de `/users/{login}/events` sí trae el mensaje del commit.
+    func fetchRecentCommits(login: String, perPage: Int = 100) async throws -> [CommitSearchItem] {
+        let request = request("/search/commits", query: [
+            URLQueryItem(name: "q", value: "author:\(login)"),
+            URLQueryItem(name: "sort", value: "committer-date"),
+            URLQueryItem(name: "order", value: "desc"),
+            URLQueryItem(name: "per_page", value: "\(perPage)")
+        ])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode(CommitSearchResponse.self, from: data).items
     }
 
     // MARK: - GraphQL
