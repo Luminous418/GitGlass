@@ -44,6 +44,7 @@ struct MeshBackground: View {
 
 struct AppBackground: View {
     @AppStorage(BackgroundStore.key) private var customBackgroundEnabled = false
+    @AppStorage(BackgroundStore.brightnessKey) private var brightness = 0.0
     @State private var image: UIImage?
 
     var body: some View {
@@ -55,17 +56,18 @@ struct AppBackground: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                     .ignoresSafeArea()
-                    .overlay {
-                        // Scrim: sin esto, el cristal se aclara sobre fotos oscuras y el texto pierde contraste.
-                        LinearGradient(
-                            colors: [.black.opacity(0.62), .black.opacity(0.45), .black.opacity(0.62)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .ignoresSafeArea()
-                    }
             } else {
                 MeshBackground()
+            }
+        }
+        .overlay {
+            // Brillo del fondo (Ajustes). 0 = sin tocar; negativo oscurece, positivo aclara.
+            if brightness < 0 {
+                Color.black.opacity(min(-brightness, 0.85))
+                    .ignoresSafeArea()
+            } else if brightness > 0 {
+                Color.white.opacity(min(brightness, 0.85))
+                    .ignoresSafeArea()
             }
         }
         .onAppear {

@@ -100,6 +100,7 @@ final class FavoritesStore {
 
 enum BackgroundStore {
     static let key = "customBackgroundEnabled"
+    static let brightnessKey = "customBackgroundBrightness"
     static let filename = "customBackground.jpg"
 
     static var documentsURL: URL {

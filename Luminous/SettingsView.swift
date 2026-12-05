@@ -10,7 +10,13 @@ struct SettingsView: View {
     @State private var hasSavedPAT = false
     @State private var justSaved = false
     @AppStorage(BackgroundStore.key) private var customBackgroundEnabled = false
+    @AppStorage(BackgroundStore.brightnessKey) private var backgroundBrightness = 0.0
     @State private var selectedItem: PhotosPickerItem?
+
+    private var brightnessLabel: String {
+        let percent = Int((backgroundBrightness * 100).rounded())
+        return percent > 0 ? "+\(percent) %" : "\(percent) %"
+    }
 
     private var appVersion: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -132,9 +138,33 @@ struct SettingsView: View {
                 Button("Restaurar fondo predeterminado") {
                     BackgroundStore.remove()
                     customBackgroundEnabled = false
+                    backgroundBrightness = 0
                 }
                 .buttonStyle(.bordered)
-                .disabled(!customBackgroundEnabled)
+                .disabled(!customBackgroundEnabled && backgroundBrightness == 0)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label("Brillo del fondo", systemImage: "sun.max")
+                            .font(.subheadline)
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Text(brightnessLabel)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+
+                    HStack(spacing: 8) {
+                        Image(systemName: "moon.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                        Slider(value: $backgroundBrightness, in: -0.6...0.6, step: 0.05)
+                            .accessibilityLabel("Brillo del fondo")
+                        Image(systemName: "sun.max.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
 
                 Text("El fondo elegido se guarda solo en este dispositivo.")
                     .font(.caption)
