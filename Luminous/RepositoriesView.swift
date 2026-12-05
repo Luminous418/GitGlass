@@ -179,7 +179,7 @@ struct RepoRow: View {
             Button(action: onToggleFavorite) {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
                     .font(.title3)
-                    .foregroundStyle(isFavorite ? .pink : .secondary)
+                    .foregroundStyle(isFavorite ? .pink : .white.opacity(0.75))
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
@@ -199,28 +199,27 @@ struct RepoRowContent: View {
                 HStack(spacing: 6) {
                     Text(repo.name)
                         .font(.headline)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                     if repo.isPrivate {
                         Image(systemName: "lock.fill")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.7))
                     }
                     if repo.isFork {
-                        Image(systemName: "tuningfork")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        ForkGlyph(size: 10, color: .white.opacity(0.7))
                     }
                     Spacer(minLength: 4)
                     Text(repo.owner.login)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.65))
                         .lineLimit(1)
                 }
 
                 if let description = repo.description, !description.isEmpty {
                     Text(description)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.8))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -230,7 +229,7 @@ struct RepoRowContent: View {
                         Label(language, systemImage: "circle.fill")
                     }
                     Label("\(repo.stargazersCount.formatted())", systemImage: "star")
-                    Label("\(repo.forksCount.formatted())", systemImage: "tuningfork")
+                    ForkCount(count: repo.forksCount, color: .white.opacity(0.8))
                     Spacer(minLength: 4)
                     if let pushedAt = repo.pushedAt {
                         Text(DateFormatting.relative(pushedAt))
@@ -238,7 +237,7 @@ struct RepoRowContent: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.8))
             }
         }
     }
@@ -329,11 +328,12 @@ struct CommitRowContent: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(commit.firstLine)
                     .font(.subheadline)
+                    .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text("\(commit.authorName) · \(DateFormatting.relative(commit.date))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
             }
             Spacer(minLength: 0)
         }

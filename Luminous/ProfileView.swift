@@ -94,7 +94,7 @@ struct ProfileHeaderCard: View {
                     Image(systemName: "person.crop.circle.fill")
                         .resizable()
                         .scaledToFit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.6))
                 }
                 .frame(width: 88, height: 88)
                 .clipShape(Circle())
@@ -103,22 +103,23 @@ struct ProfileHeaderCard: View {
                 VStack(spacing: 4) {
                     Text(user.name ?? user.login)
                         .font(.title2.bold())
+                        .foregroundStyle(.white)
                     Text("@\(user.login)")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.75))
                 }
 
                 if let bio = user.bio, !bio.isEmpty {
                     Text(bio)
                         .font(.subheadline)
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.8))
                 }
 
                 HStack(spacing: 8) {
-                    StatBadge(title: "Repos", value: repoCount, symbol: "book.closed")
-                    StatBadge(title: "Estrellas", value: stars, symbol: "star.fill")
-                    StatBadge(title: "Forks", value: forks, symbol: "tuningfork")
+                    StatBadge(title: "Repos", value: repoCount, icon: .symbol("book.closed"))
+                    StatBadge(title: "Estrellas", value: stars, icon: .symbol("star.fill"))
+                    StatBadge(title: "Forks", value: forks, icon: .fork)
                 }
                 .padding(.top, 2)
 
@@ -127,12 +128,12 @@ struct ProfileHeaderCard: View {
                     Label("\(user.following.formatted()) siguiendo", systemImage: "person")
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.75))
 
                 if let memberSince {
                     Text("Desde \(memberSince)")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.white.opacity(0.55))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -154,19 +155,21 @@ struct ContributionsCard: View {
                 HStack {
                     Text("Contribuciones")
                         .font(.headline)
+                        .foregroundStyle(.white)
                     Spacer()
                     Text("Último año")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.7))
                 }
 
                 if let contributions {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(contributions.contributionCalendar.totalContributions.formatted())
                             .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
                         Text("contribuciones")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.75))
                     }
 
                     ContributionGraphView(calendar: contributions.contributionCalendar)
@@ -182,7 +185,7 @@ struct ContributionsCard: View {
                     if let allTimeCommits, let memberSince {
                         Text("Total histórico: \(allTimeCommits.formatted()) commits desde \(memberSince).")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.7))
                     }
                 } else if let errorMessage {
                     HStack(alignment: .top, spacing: 6) {
@@ -197,7 +200,7 @@ struct ContributionsCard: View {
                         ProgressView()
                         Text("Calculando contribuciones...")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.75))
                     }
                 }
             }
@@ -213,9 +216,10 @@ struct MiniStat: View {
         VStack(spacing: 2) {
             Text(value.formatted())
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
             Text(title)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.65))
         }
         .frame(maxWidth: .infinity)
     }
@@ -230,6 +234,7 @@ struct PinsSection: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Fijados")
                 .font(.headline)
+                .foregroundStyle(.white)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
@@ -258,17 +263,18 @@ struct PinnedRepoCard: View {
                 HStack(spacing: 6) {
                     Text(repo.name)
                         .font(.headline)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                     if repo.isPrivate {
                         Image(systemName: "lock.fill")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.7))
                     }
                 }
 
                 Text(repo.description ?? "Sin descripción")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -278,14 +284,14 @@ struct PinnedRepoCard: View {
                         Label(language, systemImage: "circle.fill")
                     }
                     Label("\(repo.stargazersCount.formatted())", systemImage: "star")
-                    Label("\(repo.forksCount.formatted())", systemImage: "tuningfork")
+                    ForkCount(count: repo.forksCount, size: 10, color: .white.opacity(0.75))
                 }
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.75))
 
                 Text(repo.owner.login)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.white.opacity(0.55))
             }
             .frame(width: 200, alignment: .leading)
         }

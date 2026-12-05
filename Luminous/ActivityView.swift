@@ -73,16 +73,20 @@ struct ActivityView: View {
                     switch kind {
                     case .commits:
                         if commits.isEmpty {
-                            unsupported("Sin commits recientes", icon: "arrow.triangle.branch", detail: "No hay pushes en los últimos 90 días.")
+                            unsupported("Sin commits recientes", icon: "arrow.triangle.branch", detail: "No hay commits tuyos recientes.")
                         }
                         ForEach(commits) { commit in
                             Button {
                                 if let url = URL(string: commit.htmlURL) { openURL(url) }
                             } label: {
-                                FeedCommitRow(commit: commit)
+                                GlassCard(cornerRadius: 18, padding: 14) {
+                                    FeedCommitRow(commit: commit)
+                                }
                             }
                             .buttonStyle(.plain)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
 
                     case .issues:
@@ -93,10 +97,14 @@ struct ActivityView: View {
                             Button {
                                 if let url = URL(string: issue.htmlURL) { openURL(url) }
                             } label: {
-                                IssueFeedRow(issue: issue)
+                                GlassCard(cornerRadius: 18, padding: 14) {
+                                    IssueFeedRow(issue: issue)
+                                }
                             }
                             .buttonStyle(.plain)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
 
                     case .pullRequests:
@@ -107,10 +115,14 @@ struct ActivityView: View {
                             Button {
                                 if let url = URL(string: pr.htmlURL) { openURL(url) }
                             } label: {
-                                IssueFeedRow(issue: pr)
+                                GlassCard(cornerRadius: 18, padding: 14) {
+                                    IssueFeedRow(issue: pr)
+                                }
                             }
                             .buttonStyle(.plain)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
                     }
                 }
@@ -123,8 +135,12 @@ struct ActivityView: View {
 
     @ViewBuilder
     private func unsupported(_ title: String, icon: String, detail: String) -> some View {
-        ContentUnavailableView(title, systemImage: icon, description: Text(detail))
-            .listRowBackground(Color.clear)
+        GlassCard(cornerRadius: 20, padding: 10) {
+            EmptyStateView(icon: icon, title: title, subtitle: detail)
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
     }
 
     // MARK: - Carga
@@ -223,10 +239,11 @@ struct FeedCommitRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.triangle.branch")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.6))
             VStack(alignment: .leading, spacing: 3) {
                 Text(commit.message)
                     .font(.subheadline)
+                    .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
@@ -235,7 +252,7 @@ struct FeedCommitRow: View {
                     Text(commit.date.formatted(.relative(presentation: .named)))
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
             }
             Spacer(minLength: 0)
         }
@@ -253,6 +270,7 @@ struct IssueFeedRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(issue.title)
                     .font(.subheadline)
+                    .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
@@ -261,7 +279,7 @@ struct IssueFeedRow: View {
                     Text(DateFormatting.relative(issue.updatedAt))
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
             }
             Spacer(minLength: 0)
         }

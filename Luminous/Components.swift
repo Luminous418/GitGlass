@@ -55,6 +55,15 @@ struct AppBackground: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .clipped()
                     .ignoresSafeArea()
+                    .overlay {
+                        // Scrim: sin esto, el cristal se aclara sobre fotos oscuras y el texto pierde contraste.
+                        LinearGradient(
+                            colors: [.black.opacity(0.62), .black.opacity(0.45), .black.opacity(0.62)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .ignoresSafeArea()
+                    }
             } else {
                 MeshBackground()
             }
@@ -80,24 +89,94 @@ enum LoadState {
 }
 
 struct StatBadge: View {
+    enum Icon {
+        case symbol(String)
+        case fork
+    }
+
     let title: String
     let value: Int
-    let symbol: String
+    let icon: Icon
 
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.caption)
+                switch icon {
+                case .symbol(let name):
+                    Image(systemName: name)
+                        .font(.caption)
+                case .fork:
+                    ForkGlyph(size: 12)
+                }
                 Text(value.formatted())
                     .font(.headline)
             }
+            .foregroundStyle(.white)
             Text(title)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Símbolo de fork con la forma del octicon `repo-forked` de GitHub
+/// (tres nodos unidos por una línea), en vez del `tuningfork` de SF Symbols.
+struct ForkGlyph: View {
+    var size: CGFloat = 12
+    var color: Color = .white
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let scale = min(canvasSize.width, canvasSize.height) / 16
+            let lineWidth = 1.5 * scale
+            let nodeRadius = 0.75 * scale
+
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: x * scale, y: y * scale)
+            }
+
+            var path = Path()
+            path.move(to: point(4.25, 4.0))
+            path.addLine(to: point(4.25, 6.25))
+            path.addLine(to: point(11.75, 6.25))
+            path.addLine(to: point(11.75, 4.0))
+            path.move(to: point(8, 6.25))
+            path.addLine(to: point(8, 11.25))
+
+            context.stroke(
+                path,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+            )
+
+            for node in [point(4.25, 3.25), point(11.75, 3.25), point(8, 12)] {
+                let rect = CGRect(
+                    x: node.x - nodeRadius,
+                    y: node.y - nodeRadius,
+                    width: nodeRadius * 2,
+                    height: nodeRadius * 2
+                )
+                context.fill(Path(ellipseIn: rect), with: .color(color))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Icono de fork + número, para las filas de repos.
+struct ForkCount: View {
+    let count: Int
+    var size: CGFloat = 11
+    var color: Color = .white
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForkGlyph(size: size, color: color)
+            Text(count.formatted())
+        }
     }
 }
 
@@ -112,11 +191,11 @@ struct ErrorView: View {
                 .foregroundStyle(.orange)
             Text(message)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.85))
             if !GitHubService.shared.hasToken {
                 Text("Pega tu token de GitHub en Ajustes.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.7))
             }
             Button("Reintentar", action: retry)
                 .buttonStyle(.borderedProminent)
@@ -134,17 +213,19 @@ struct EmptyStateView: View {
         VStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 40))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.6))
             Text(title)
                 .font(.headline)
+                .foregroundStyle(.white)
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
                     .multilineTextAlignment(.center)
             }
         }
         .padding()
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -215,11 +296,11 @@ struct ContributionGraphView: View {
                 if let selected {
                     Text("\(DateFormatting.day(selected.date)) · \(selected.contributionCount) contrib.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.8))
                 } else {
                     Text("Toca un día para ver el detalle")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.8))
                 }
 
                 Spacer(minLength: 8)
@@ -227,7 +308,7 @@ struct ContributionGraphView: View {
                 HStack(spacing: 3) {
                     Text("Menos")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.6))
                     ForEach(0..<5, id: \.self) { level in
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .fill(levelColor(level))
@@ -235,7 +316,7 @@ struct ContributionGraphView: View {
                     }
                     Text("Más")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.6))
                 }
             }
         }

@@ -45,6 +45,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Token de GitHub", systemImage: "key.fill")
                     .font(.headline)
+                    .foregroundStyle(.white)
 
                 SecureField("Pega tu Personal Access Token", text: $pat)
                     .textFieldStyle(.roundedBorder)
@@ -53,11 +54,11 @@ struct SettingsView: View {
 
                 Text("Se guarda solo en este dispositivo (Keychain). No queda embebido en la app ni se sube a GitHub.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.7))
 
                 Text("Para ver repos de organizaciones usa un PAT clásico con el scope «repo»: un token fine-grained solo accede al propietario con el que se creó.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.7))
 
                 HStack(spacing: 12) {
                     Button("Guardar") {
@@ -109,6 +110,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Fondo de la app", systemImage: "photo.on.rectangle.angled")
                     .font(.headline)
+                    .foregroundStyle(.white)
 
                 PhotosPicker(selection: $selectedItem, matching: .images) {
                     Label("Elegir foto de fondo", systemImage: "photo")
@@ -136,7 +138,7 @@ struct SettingsView: View {
 
                 Text("El fondo elegido se guarda solo en este dispositivo.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.7))
             }
         }
     }
@@ -146,14 +148,16 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Acerca de", systemImage: "info.circle")
                     .font(.headline)
+                    .foregroundStyle(.white)
 
                 HStack {
                     Text("Versión")
                     Spacer()
                     Text(appVersion)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.7))
                 }
                 .font(.subheadline)
+                .foregroundStyle(.white)
 
                 Button {
                     openURL(URL(string: "https://github.com/Luminous418/GitGlass")!)
