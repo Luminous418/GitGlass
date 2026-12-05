@@ -10,6 +10,7 @@ struct ProfileView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .containerBackground(for: .navigation) { AppBackground() }
             .navigationTitle("Perfil")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

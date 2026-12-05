@@ -32,6 +32,7 @@ struct RepositoriesView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .containerBackground(for: .navigation) { AppBackground() }
             .navigationTitle("Repositorios")
             .searchable(text: $search, prompt: "Nombre, descripción o lenguaje")
             .toolbar {
@@ -256,6 +257,7 @@ struct RepoDetailView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .containerBackground(for: .navigation) { AppBackground() }
         .navigationTitle(repo.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

@@ -38,7 +38,6 @@ struct MeshBackground: View {
                 .pink, .orange, .yellow
             ]
         )
-        .ignoresSafeArea()
     }
 }
 
@@ -48,28 +47,35 @@ struct AppBackground: View {
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            if customBackgroundEnabled, let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .ignoresSafeArea()
-            } else {
-                MeshBackground()
+        GeometryReader { proxy in
+            // Lienzo fijo = ventana. El contenedor de navegación cambia de alto al colapsar el
+            // título grande; si la foto se ajustara a él, se reescalaría (el "movimiento").
+            let size = Self.windowSize ?? proxy.size
+
+            ZStack {
+                if customBackgroundEnabled, let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: size.width, height: size.height)
+                        .clipped()
+                } else {
+                    MeshBackground()
+                        .frame(width: size.width, height: size.height)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .overlay {
+                if brightness < 0 {
+                    Color.black.opacity(min(-brightness, 0.85))
+                } else if brightness > 0 {
+                    Color.white.opacity(min(brightness, 0.85))
+                }
             }
         }
-        .overlay {
-            // Brillo del fondo (Ajustes). 0 = sin tocar; negativo oscurece, positivo aclara.
-            if brightness < 0 {
-                Color.black.opacity(min(-brightness, 0.85))
-                    .ignoresSafeArea()
-            } else if brightness > 0 {
-                Color.white.opacity(min(brightness, 0.85))
-                    .ignoresSafeArea()
-            }
-        }
+        .ignoresSafeArea()
         .onAppear {
             if customBackgroundEnabled {
                 image = BackgroundStore.load()
@@ -78,6 +84,13 @@ struct AppBackground: View {
         .onChange(of: customBackgroundEnabled) { _, enabled in
             image = enabled ? BackgroundStore.load() : nil
         }
+    }
+
+    private static var windowSize: CGSize? {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+        return windows.first(where: { $0.isKeyWindow })?.bounds.size
     }
 }
 
