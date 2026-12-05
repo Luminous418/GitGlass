@@ -2,21 +2,34 @@ name: Build GitGlass
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_VERSION: '26.6'
 
 jobs:
   build:
     name: Compilar en simulador
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Seleccionar Xcode 26
+      - name: Seleccionar Xcode
         run: |
-          XCODE_PATH=$(ls /Applications | grep -E '^Xcode_2[6-9]' | sort | tail -1)
-          echo "Usando $XCODE_PATH"
-          sudo xcode-select -s "/Applications/$XCODE_PATH"
+          sw_vers
+          XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app"
+          test -d "$XCODE_PATH" || { echo "::error::No existe $XCODE_PATH"; ls /Applications | grep -i '^Xcode'; exit 1; }
+          sudo xcode-select -s "$XCODE_PATH"
+          xcodebuild -version
 
       - name: Listar schemes
         run: xcodebuild -list -project Luminous.xcodeproj
@@ -34,9 +47,10 @@ jobs:
 
   release:
     name: Archivo y firma (opcional)
-    runs-on: macos-15
+    runs-on: macos-26
     needs: build
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_SIGNED_RELEASE == 'true'
+    # Solo se firma a mano (GitHub → Actions → Run workflow). Un push nunca firma.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ENABLE_SIGNED_RELEASE == 'true'
 
     env:
       CERTIFICATE_NAME: ${{ secrets.CERTIFICATE_NAME }}
@@ -48,11 +62,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Seleccionar Xcode 26
+      - name: Seleccionar Xcode
         run: |
-          XCODE_PATH=$(ls /Applications | grep -E '^Xcode_2[6-9]' | sort | tail -1)
-          echo "Usando $XCODE_PATH"
-          sudo xcode-select -s "/Applications/$XCODE_PATH"
+          XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app"
+          test -d "$XCODE_PATH" || { echo "::error::No existe $XCODE_PATH"; ls /Applications | grep -i '^Xcode'; exit 1; }
+          sudo xcode-select -s "$XCODE_PATH"
+          xcodebuild -version
 
       - name: Crear keychain temporal e instalar certificado
         env:
