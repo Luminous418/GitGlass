@@ -1,30 +1,60 @@
 # GitGlass
 
-App de prueba en SwiftUI para experimentar con iOS. Su propósito es mostrar tus repositorios de GitHub y el historial de commits con una estética Liquid Glass (iOS 26).
+App en SwiftUI para ver tu cuenta de GitHub con una estética Liquid Glass (iOS 26): perfil, repositorios, actividad y ajustes.
 
-- SwiftUI + Liquid Glass (iOS 26)
-- Tab bar: Commits, Favoritos, Ajustes
-- En **Commits** ves tus repos con sus últimos commits; en **Favoritos** seleccionas repos para acceder rápido a su historial completo
+- SwiftUI + Liquid Glass (iOS 26), objetivo **iOS 26.0**
+- Cuatro tabs: **Perfil**, **Repos**, **Actividad**, **Ajustes**
 - El token de GitHub se pega en **Ajustes** y se guarda en el Keychain del dispositivo (no queda embebido en la app)
-- Build y `.ipa` firmado mediante el workflow de `.github/workflows/ios-build.yml` (solo se lanza manualmente)
+- El workflow de `.github/workflows/ios-build.yml` compila en cada push; el `.ipa` firmado se genera solo a mano
 
-Para replicarlo se necesita una cuenta de desarrollador de Apple (y el certificado/provisioning profile correspondiente).
+Para compilar el `.ipa` se necesita una cuenta de desarrollador de Apple con su certificado y provisioning profile.
+
+## Qué muestra cada pestaña
+
+**Perfil**
+- Cabecera con avatar, nombre, bio, seguidores y stats de **repos, estrellas y forks** de tus repos (los de tu cuenta y los de tus organizaciones; se excluyen los repos de otras personas donde solo colaboras).
+- Mapa de calor del **último año**: `1248` contribuciones en la cuenta de ejemplo, con detalle al tocar un día.
+- Chips de commits, issues y PRs del año, y **total histórico de commits** desde que se creó la cuenta (se calcula sumando ventanas de un año con GraphQL, porque la API no admite ventanas mayores; se cachea 24 h).
+- **Fijados**: los pins reales del perfil de GitHub (`pinnedItems`), incluidas las organizaciones.
+
+**Repos**
+- Segmentado **Míos / Colaboraciones / Favoritos**.
+- Orden por **último push**, **estrellas** o **nombre**, ascendente o descendente.
+- Búsqueda en vivo por nombre, `owner/repo`, descripción o lenguaje.
+- Corazón para favoritos (se guardan en `UserDefaults`, formato compatible con versiones anteriores).
+
+**Actividad**
+- **Commits**: tus commits recientes vía `search/commits` (trae mensaje, fecha, repo y privados).
+- **Issues** y **PRs**: los abiertos de los repos que declaran alguno (`open_issues_count > 0`).
+
+**Ajustes**
+- Token, fondo personalizado, versión y enlaces.
 
 ## Token de GitHub
 
 - Tiene que ser un **PAT clásico** (`Settings → Developer settings → Tokens (classic)`) con el scope **`repo`** (opcionalmente `read:org`).
-- Los token **fine-grained** están limitados a **un solo propietario**: si se crean con tu cuenta como *resource owner* solo ven tus repos, y los de una organización no aparecen (ni con `/user/repos` ni con el historial). Para ese modelo haría falta un token por propietario y soporte en la app, que hoy no existe.
+- Los token **fine-grained** están limitados a **un solo propietario**: si se crean con tu cuenta como *resource owner* solo ven tus repos, y los de una organización no aparecen. Para ese modelo haría falta un token por propietario y soporte en la app, que hoy no existe.
 - Si la organización usa **SAML SSO**, hay que autorizar el token desde la página de la organización.
 
-Qué muestra la app:
+## API que se usa
 
-- Todos los repos a los que el token tiene acceso: propios, colaboraciones y organizaciones (`affiliation=owner,collaborator,organization_member`), paginando de 100 en 100 con el header `Link`.
-- Si un repo no se puede leer, la tarjeta muestra el error real (403 sin scope, 404 sin acceso o 409 repo vacío) en vez de un "Sin commits recientes" genérico.
-- Los commits se piden en tandas de 5 para no activar el *secondary rate limit* de GitHub.
-- Un favorito se sigue mostrando aunque quede fuera de la lista paginada, porque se pide aparte por `owner/repo`.
+| Dato | Endpoint |
+|---|---|
+| Perfil, orgs | `GET /user`, `GET /user/orgs` |
+| Repos (propios + orgs + colaboraciones) | `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed` |
+| Mapa de calor y totales del año | `POST /graphql` → `contributionsCollection` |
+| Histórico de commits | `POST /graphql` en ventanas de 1 año (máx. 20) |
+| Pins | `POST /graphql` → `pinnedItems(first: 6)` |
+| Últimos commits del feed | `GET /search/commits?q=author:LOGIN&sort=committer-date` |
+| Issues y PRs | `GET /repos/{owner}/{repo}/issues?state=open` |
 
+Detalles que cuesta descubrir:
 
-## Archivos necesarios
+- `/users/{login}/events` ya **no** incluye el array de commits en `PushEvent`, así que no sirve para un feed con mensajes (sí trae `before`/`head`).
+- `contributionsCollection` no admite ventanas de más de un año: el histórico se suma año a año.
+- Los commits se piden en tandas de 5 y los repos se paginan con el header `Link`, para no activar el *secondary rate limit*.
+
+## Archivos necesarios para firmar
 
 - `Development.p12` — certificado de firma (cifrado con contraseña)
 - `Development.mobileprovision` — provisioning profile ligado a tu dispositivo
@@ -51,6 +81,32 @@ El Personal Access Token de GitHub **no** es un secret del workflow: se pega dir
 
 | Nombre | Valor |
 |---|---|
-| `ENABLE_SIGNED_RELEASE` | `true` (para activar el job de firma y generar el `.ipa`) |
+| `ENABLE_SIGNED_RELEASE` | `true` (habilita el job de firma en las ejecuciones manuales) |
 
 Además, `PRODUCT_BUNDLE_IDENTIFIER` en el proyecto debe coincidir con el bundle ID autorizado por el provisioning profile.
+
+## CI
+
+- Runner **`macos-26`** con **Xcode 26.6** fijado (`env.XCODE_VERSION`), comprobando que existe antes de seleccionarlo.
+- Se ejecuta en **cada push a `main`** y compila para simulador **sin firmar**.
+- El job de firma solo corre con **`workflow_dispatch`** (Actions → Build GitGlass → Run workflow), así un push nunca genera un `.ipa`.
+- Cambios solo en `README.md` no disparan el workflow.
+
+Si algún día quieres usar Xcode 27, el label es `xcode-27` (macOS 27 + iOS 27 SDK); para esta app se mantiene la línea 26 para que el CI coincida con lo que se puede instalar en un Mac Intel.
+
+## Estructura
+
+```
+Luminous/
+  LuminousApp.swift      punto de entrada
+  ContentView.swift      las 4 tabs y la inyección de estado
+  AppModel.swift         sesión compartida (perfil, repos, contribuciones, pins)
+  Models.swift           modelos REST y GraphQL
+  GitHubService.swift    REST + GraphQL, paginación y errores
+  Stores.swift           Keychain, favoritos y fondo
+  Components.swift       tarjetas, fondo, estados y mapa de calor
+  ProfileView.swift
+  RepositoriesView.swift
+  ActivityView.swift
+  SettingsView.swift
+```
