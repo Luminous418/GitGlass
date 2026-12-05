@@ -32,7 +32,6 @@ struct RepositoriesView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
             .navigationTitle("Repositorios")
             .searchable(text: $search, prompt: "Nombre, descripción o lenguaje")
             .toolbar {
@@ -226,7 +225,7 @@ struct RepoRowContent: View {
 
                 HStack(spacing: 12) {
                     if let language = repo.language {
-                        Label(language, systemImage: "circle.fill")
+                        LanguageBadge(language: language)
                     }
                     Label("\(repo.stargazersCount.formatted())", systemImage: "star")
                     ForkCount(count: repo.forksCount, color: .white.opacity(0.8))
@@ -257,7 +256,6 @@ struct RepoDetailView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .containerBackground(for: .navigation) { AppBackground() }
         .navigationTitle(repo.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

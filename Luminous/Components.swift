@@ -182,6 +182,22 @@ struct ForkCount: View {
     }
 }
 
+/// Punto del color oficial de GitHub + nombre del lenguaje.
+struct LanguageBadge: View {
+    let language: String
+    var dotSize: CGFloat = 8
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(LanguageColors.color(for: language))
+                .frame(width: dotSize, height: dotSize)
+            Text(language)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct ErrorView: View {
     let message: String
     let retry: () -> Void

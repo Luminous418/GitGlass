@@ -37,7 +37,6 @@ struct SettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
             .navigationTitle("Ajustes")
             .task {
                 pat = GitHubAuth.token

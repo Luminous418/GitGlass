@@ -10,7 +10,6 @@ struct ProfileView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
             .navigationTitle("Perfil")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -281,7 +280,7 @@ struct PinnedRepoCard: View {
 
                 HStack(spacing: 12) {
                     if let language = repo.language {
-                        Label(language, systemImage: "circle.fill")
+                        LanguageBadge(language: language, dotSize: 7)
                     }
                     Label("\(repo.stargazersCount.formatted())", systemImage: "star")
                     ForkCount(count: repo.forksCount, size: 10, color: .white.opacity(0.75))

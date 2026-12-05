@@ -21,6 +21,7 @@ Para compilar el `.ipa` se necesita una cuenta de desarrollador de Apple con su 
 - Segmentado **Míos / Colaboraciones / Favoritos**.
 - Orden por **último push**, **estrellas** o **nombre**, ascendente o descendente.
 - Búsqueda en vivo por nombre, `owner/repo`, descripción o lenguaje.
+- Punto de color **oficial de GitHub** por lenguaje (tabla de linguist completa, 724 colores, sin red; gris `#8b949e` si el lenguaje no tiene color).
 - Corazón para favoritos (se guardan en `UserDefaults`, formato compatible con versiones anteriores).
 
 **Actividad**
@@ -28,7 +29,7 @@ Para compilar el `.ipa` se necesita una cuenta de desarrollador de Apple con su 
 - **Issues** y **PRs**: los abiertos de los repos que declaran alguno (`open_issues_count > 0`).
 
 **Ajustes**
-- Token, fondo personalizado, versión y enlaces.
+- Token, fondo personalizado con **control de brillo** (−60 % a +60 %), versión y enlaces.
 
 ## Token de GitHub
 
@@ -105,6 +106,7 @@ Luminous/
   GitHubService.swift    REST + GraphQL, paginación y errores
   Stores.swift           Keychain, favoritos y fondo
   Components.swift       tarjetas, fondo, estados y mapa de calor
+  LanguageColors.swift   colores oficiales de GitHub por lenguaje (generado)
   ProfileView.swift
   RepositoriesView.swift
   ActivityView.swift
