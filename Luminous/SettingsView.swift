@@ -1,0 +1,169 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    @State private var pat = ""
+    @State private var hasSavedPAT = false
+    @State private var justSaved = false
+    @AppStorage(BackgroundStore.key) private var customBackgroundEnabled = false
+    @State private var selectedItem: PhotosPickerItem?
+
+    private var appVersion: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        tokenCard
+                        backgroundCard
+                        aboutCard
+                    }
+                    .padding()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .containerBackground(for: .navigation) { AppBackground() }
+            .navigationTitle("Ajustes")
+            .task {
+                pat = GitHubAuth.token
+                hasSavedPAT = !pat.isEmpty
+            }
+        }
+    }
+
+    private var tokenCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Token de GitHub", systemImage: "key.fill")
+                    .font(.headline)
+
+                SecureField("Pega tu Personal Access Token", text: $pat)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+
+                Text("Se guarda solo en este dispositivo (Keychain). No queda embebido en la app ni se sube a GitHub.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Text("Para ver repos de organizaciones usa un PAT clásico con el scope «repo»: un token fine-grained solo accede al propietario con el que se creó.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 12) {
+                    Button("Guardar") {
+                        GitHubAuth.token = pat
+                        hasSavedPAT = !pat.isEmpty
+                        justSaved = true
+                        Task {
+                            await model.reload()
+                            try? await Task.sleep(for: .seconds(2))
+                            justSaved = false
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(pat.isEmpty || pat == GitHubAuth.token)
+
+                    if hasSavedPAT {
+                        Button("Borrar", role: .destructive) {
+                            GitHubAuth.token = ""
+                            pat = ""
+                            hasSavedPAT = false
+                            Task { await model.reload() }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Spacer()
+
+                    if justSaved {
+                        Label("Guardado", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                            .font(.caption)
+                    }
+                }
+
+                Button {
+                    openURL(URL(string: "https://github.com/settings/tokens")!)
+                } label: {
+                    Label("Crear un token en GitHub", systemImage: "arrow.up.right.square")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+            }
+        }
+    }
+
+    private var backgroundCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Fondo de la app", systemImage: "photo.on.rectangle.angled")
+                    .font(.headline)
+
+                PhotosPicker(selection: $selectedItem, matching: .images) {
+                    Label("Elegir foto de fondo", systemImage: "photo")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .onChange(of: selectedItem) { _, item in
+                    guard let item else { return }
+                    Task {
+                        if let data = try? await item.loadTransferable(type: Data.self),
+                           let image = UIImage(data: data),
+                           BackgroundStore.save(image) {
+                            customBackgroundEnabled = true
+                        }
+                    }
+                }
+
+                Button("Restaurar fondo predeterminado") {
+                    BackgroundStore.remove()
+                    customBackgroundEnabled = false
+                }
+                .buttonStyle(.bordered)
+                .disabled(!customBackgroundEnabled)
+
+                Text("El fondo elegido se guarda solo en este dispositivo.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var aboutCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Acerca de", systemImage: "info.circle")
+                    .font(.headline)
+
+                HStack {
+                    Text("Versión")
+                    Spacer()
+                    Text(appVersion)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+
+                Button {
+                    openURL(URL(string: "https://github.com/Luminous418/GitGlass")!)
+                } label: {
+                    Label("Repositorio en GitHub", systemImage: "arrow.up.right.square")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+            }
+        }
+    }
+}

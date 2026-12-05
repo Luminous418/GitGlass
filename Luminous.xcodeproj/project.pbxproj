@@ -11,6 +11,14 @@
 		1A0000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000000C /* ContentView.swift */; };
 		1A0000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000000D /* Assets.xcassets */; };
 		1A000000000000000000001B /* GitHubService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000019 /* GitHubService.swift */; };
+		1A0000000000000000000021 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000031 /* Models.swift */; };
+		1A0000000000000000000022 /* Stores.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000032 /* Stores.swift */; };
+		1A0000000000000000000023 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000033 /* AppModel.swift */; };
+		1A0000000000000000000024 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000034 /* Components.swift */; };
+		1A0000000000000000000025 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000035 /* ProfileView.swift */; };
+		1A0000000000000000000026 /* RepositoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000036 /* RepositoriesView.swift */; };
+		1A0000000000000000000027 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000037 /* ActivityView.swift */; };
+		1A0000000000000000000028 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000038 /* SettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +27,14 @@
 		1A000000000000000000000C /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		1A000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1A0000000000000000000019 /* GitHubService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubService.swift; sourceTree = "<group>"; };
+		1A0000000000000000000031 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		1A0000000000000000000032 /* Stores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores.swift; sourceTree = "<group>"; };
+		1A0000000000000000000033 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		1A0000000000000000000034 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		1A0000000000000000000035 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		1A0000000000000000000036 /* RepositoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoriesView.swift; sourceTree = "<group>"; };
+		1A0000000000000000000037 /* ActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
+		1A0000000000000000000038 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,6 +62,14 @@
 				1A000000000000000000000B /* LuminousApp.swift */,
 				1A000000000000000000000C /* ContentView.swift */,
 				1A0000000000000000000019 /* GitHubService.swift */,
+				1A0000000000000000000031 /* Models.swift */,
+				1A0000000000000000000032 /* Stores.swift */,
+				1A0000000000000000000033 /* AppModel.swift */,
+				1A0000000000000000000034 /* Components.swift */,
+				1A0000000000000000000035 /* ProfileView.swift */,
+				1A0000000000000000000036 /* RepositoriesView.swift */,
+				1A0000000000000000000037 /* ActivityView.swift */,
+				1A0000000000000000000038 /* SettingsView.swift */,
 				1A000000000000000000000D /* Assets.xcassets */,
 			);
 			path = Luminous;
@@ -131,6 +155,14 @@
 				1A0000000000000000000001 /* LuminousApp.swift in Sources */,
 				1A0000000000000000000002 /* ContentView.swift in Sources */,
 				1A000000000000000000001B /* GitHubService.swift in Sources */,
+				1A0000000000000000000021 /* Models.swift in Sources */,
+				1A0000000000000000000022 /* Stores.swift in Sources */,
+				1A0000000000000000000023 /* AppModel.swift in Sources */,
+				1A0000000000000000000024 /* Components.swift in Sources */,
+				1A0000000000000000000025 /* ProfileView.swift in Sources */,
+				1A0000000000000000000026 /* RepositoriesView.swift in Sources */,
+				1A0000000000000000000027 /* ActivityView.swift in Sources */,
+				1A0000000000000000000028 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -268,7 +300,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.13;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.feijoa8170.hare8540;
 				PRODUCT_NAME = GitGlass;
 				INFOPLIST_KEY_CFBundleDisplayName = GitGlass;
@@ -295,7 +327,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.13;
+				MARKETING_VERSION = 3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.feijoa8170.hare8540;
 				PRODUCT_NAME = GitGlass;
 				INFOPLIST_KEY_CFBundleDisplayName = GitGlass;

@@ -1,74 +1,4 @@
 import Foundation
-import Security
-
-struct Repo: Decodable, Identifiable {
-    let id: Int
-    let name: String
-    let fullName: String
-    let description: String?
-    let language: String?
-    let htmlURL: String
-    let updatedAt: String
-
-    enum CodingKeys: String, CodingKey {
-        case id, name
-        case fullName = "full_name"
-        case description, language
-        case htmlURL = "html_url"
-        case updatedAt = "updated_at"
-    }
-
-    /// Dueño del repo: la parte izquierda de "owner/repo".
-    var ownerLogin: String {
-        fullName.split(separator: "/").first.map(String.init) ?? ""
-    }
-}
-
-struct GitHubUser: Decodable {
-    let login: String
-    let avatarURL: String
-    let htmlURL: String
-
-    enum CodingKeys: String, CodingKey {
-        case login
-        case avatarURL = "avatar_url"
-        case htmlURL = "html_url"
-    }
-}
-
-struct CommitItem: Decodable, Identifiable {
-    let sha: String
-    let message: String
-    let authorName: String
-    let date: String
-    let htmlURL: String
-
-    enum CodingKeys: String, CodingKey {
-        case sha, commit
-        case htmlURL = "html_url"
-    }
-
-    enum CommitKeys: String, CodingKey {
-        case message, author
-    }
-
-    enum AuthorKeys: String, CodingKey {
-        case name, date
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        sha = try container.decode(String.self, forKey: .sha)
-        let commit = try container.nestedContainer(keyedBy: CommitKeys.self, forKey: .commit)
-        message = try commit.decode(String.self, forKey: .message)
-        htmlURL = try container.decode(String.self, forKey: .htmlURL)
-        let author = try commit.nestedContainer(keyedBy: AuthorKeys.self, forKey: .author)
-        authorName = try author.decode(String.self, forKey: .name)
-        date = try author.decode(String.self, forKey: .date)
-    }
-
-    var id: String { sha }
-}
 
 struct GitHubService {
     static let shared = GitHubService()
@@ -78,9 +8,18 @@ struct GitHubService {
 
     var hasToken: Bool { !token.isEmpty }
 
-    private func makeRequest(url: URL) -> URLRequest {
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
+    // MARK: - Plumbing
+
+    private func makeRequest(url: URL, method: String = "GET", body: Data? = nil) -> URLRequest {
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
+        request.httpBody = body
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
@@ -95,6 +34,25 @@ struct GitHubService {
         return makeRequest(url: url)
     }
 
+    /// Recorre el header `Link` hasta el final (o hasta `maxPages`).
+    private func fetchAll<T: Decodable>(_ request: URLRequest, as type: T.Type, maxPages: Int = 10) async throws -> [T] {
+        var items: [T] = []
+        var nextURL: URL? = request.url
+        var page = 0
+
+        while let url = nextURL, page < maxPages {
+            page += 1
+            let (data, response) = try await URLSession.shared.data(for: makeRequest(url: url))
+            try validate(response, data: data)
+            items.append(contentsOf: try JSONDecoder().decode([T].self, from: data))
+            nextURL = (response as? HTTPURLResponse)?.nextPageURL
+        }
+
+        return items
+    }
+
+    // MARK: - Usuario
+
     func fetchUser() async throws -> GitHubUser {
         let request = request("/user")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -102,35 +60,31 @@ struct GitHubService {
         return try JSONDecoder().decode(GitHubUser.self, from: data)
     }
 
-    /// Repos propios, en los que colaboras y los de las organizaciones a las que perteneces.
-    ///
-    /// Antes se pedían solo los 10 primeros y sin paginar, así que los repos de una org
-    /// se quedaban fuera de la lista. Ahora se recorre el header `Link` hasta el final.
-    func fetchRepos(perPage: Int = 100, maxPages: Int = 10) async throws -> [Repo] {
-        let query = [
-            URLQueryItem(name: "affiliation", value: "owner,collaborator,organization_member"),
-            URLQueryItem(name: "visibility", value: "all"),
-            URLQueryItem(name: "sort", value: "updated"),
-            URLQueryItem(name: "per_page", value: "\(perPage)")
-        ]
-
-        var nextURL: URL? = request("/user/repos", query: query).url
-        var repos: [Repo] = []
-        var page = 0
-
-        while let url = nextURL, page < maxPages {
-            page += 1
-            let (data, response) = try await URLSession.shared.data(for: makeRequest(url: url))
-            try validate(response, data: data)
-            repos.append(contentsOf: try JSONDecoder().decode([Repo].self, from: data))
-            nextURL = (response as? HTTPURLResponse)?.nextPageURL
-        }
-
-        return repos
+    /// Logins de las organizaciones de la cuenta, para separar "míos" de "colaboraciones".
+    func fetchOrgs() async throws -> [String] {
+        let orgs = try await fetchAll(
+            request("/user/orgs", query: [URLQueryItem(name: "per_page", value: "100")]),
+            as: GitHubOrg.self,
+            maxPages: 2
+        )
+        return orgs.map(\.login)
     }
 
-    /// Un repo concreto por "owner/repo". Se usa en Favoritos para un favorito que
-    /// ya no aparece en la lista paginada (por ejemplo, un repo de la org sin cambios recientes).
+    // MARK: - Repositorios
+
+    /// Repos propios, en los que colaboras y los de las organizaciones a las que perteneces.
+    func fetchRepos(perPage: Int = 100) async throws -> [Repo] {
+        try await fetchAll(
+            request("/user/repos", query: [
+                URLQueryItem(name: "affiliation", value: "owner,collaborator,organization_member"),
+                URLQueryItem(name: "visibility", value: "all"),
+                URLQueryItem(name: "sort", value: "pushed"),
+                URLQueryItem(name: "per_page", value: "\(perPage)")
+            ]),
+            as: Repo.self
+        )
+    }
+
     func fetchRepo(fullName: String) async throws -> Repo {
         let request = request("/repos/\(fullName)")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -138,7 +92,7 @@ struct GitHubService {
         return try JSONDecoder().decode(Repo.self, from: data)
     }
 
-    func fetchCommits(for repo: Repo, perPage: Int = 5) async throws -> [CommitItem] {
+    func fetchCommits(for repo: Repo, perPage: Int = 30) async throws -> [CommitItem] {
         let request = request("/repos/\(repo.fullName)/commits", query: [
             URLQueryItem(name: "per_page", value: "\(perPage)")
         ])
@@ -146,6 +100,114 @@ struct GitHubService {
         try validate(response, data: data)
         return try JSONDecoder().decode([CommitItem].self, from: data)
     }
+
+    // MARK: - Issues y pull requests
+
+    /// Issues y PRs abiertos de un repo (`/issues` devuelve ambos; se distinguen por `pull_request`).
+    func fetchIssues(fullName: String, perPage: Int = 30) async throws -> [IssueItem] {
+        let request = request("/repos/\(fullName)/issues", query: [
+            URLQueryItem(name: "state", value: "open"),
+            URLQueryItem(name: "sort", value: "updated"),
+            URLQueryItem(name: "direction", value: "desc"),
+            URLQueryItem(name: "per_page", value: "\(perPage)")
+        ])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+        return try JSONDecoder().decode([IssueItem].self, from: data)
+    }
+
+    // MARK: - Actividad
+
+    /// Eventos recientes del usuario (los últimos ~90 días; 2 páginas = 200 eventos).
+    func fetchEvents(login: String, maxPages: Int = 2) async throws -> [ActivityEvent] {
+        try await fetchAll(
+            request("/users/\(login)/events", query: [URLQueryItem(name: "per_page", value: "100")]),
+            as: ActivityEvent.self,
+            maxPages: maxPages
+        )
+    }
+
+    // MARK: - GraphQL
+
+    private func graphQL<T: Decodable>(_ query: String, variables: [String: Any], as type: T.Type) async throws -> T {
+        let body = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
+        let request = makeRequest(url: base.appending(path: "graphql"), method: "POST", body: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response, data: data)
+
+        let decoded = try JSONDecoder().decode(GraphQLResponse<T>.self, from: data)
+        if let errors = decoded.errors, !errors.isEmpty {
+            throw GitHubError.graphQL(errors.map(\.message).joined(separator: " · "))
+        }
+        guard let payload = decoded.data else {
+            throw GitHubError.badResponse
+        }
+        return payload
+    }
+
+    /// Contribuciones de una ventana (GraphQL no permite ventanas de más de un año).
+    func fetchContributions(login: String, from: Date, to: Date) async throws -> ContributionsCollection {
+        let query = """
+        query($login: String!, $from: DateTime!, $to: DateTime!) {
+          user(login: $login) {
+            contributionsCollection(from: $from, to: $to) {
+              totalCommitContributions
+              totalIssueContributions
+              totalPullRequestContributions
+              contributionCalendar {
+                totalContributions
+                weeks {
+                  contributionDays {
+                    date
+                    contributionCount
+                    color
+                    weekday
+                  }
+                }
+              }
+            }
+          }
+        }
+        """
+
+        let data = try await graphQL(
+            query,
+            variables: [
+                "login": login,
+                "from": Self.isoFormatter.string(from: from),
+                "to": Self.isoFormatter.string(from: to)
+            ],
+            as: ContributionsQueryData.self
+        )
+
+        guard let collection = data.user?.contributionsCollection else {
+            throw GitHubError.notFound
+        }
+        return collection
+    }
+
+    /// Repos fijados en el perfil (los pins reales de GitHub, incluidas las organizaciones).
+    func fetchPinnedRepoNames(login: String) async throws -> [String] {
+        let query = """
+        query($login: String!) {
+          user(login: $login) {
+            pinnedItems(first: 6, types: [REPOSITORY]) {
+              nodes {
+                ... on Repository {
+                  nameWithOwner
+                }
+              }
+            }
+          }
+        }
+        """
+
+        let data = try await graphQL(query, variables: ["login": login], as: PinnedQueryData.self)
+        guard let items = data.user?.pinnedItems else { return [] }
+        return items.nodes.compactMap(\.nameWithOwner)
+    }
+
+    // MARK: - Validación
 
     private func validate(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
@@ -198,6 +260,8 @@ enum GitHubError: LocalizedError {
     case forbidden(String?)
     case notFound
     case emptyRepository
+    case graphQL(String)
+    case badResponse
     case other(Int, String?)
 
     var errorDescription: String? {
@@ -218,71 +282,13 @@ enum GitHubError: LocalizedError {
             return "Sin acceso (404): el repo no existe o el token no puede leerlo (¿scope «repo»?)."
         case .emptyRepository:
             return "El repositorio está vacío (409)."
+        case .graphQL(let message):
+            return "GitHub GraphQL: \(message)"
+        case .badResponse:
+            return "GitHub devolvió una respuesta vacía."
         case .other(let code, let message):
             guard let message, !message.isEmpty else { return "Error de GitHub (código \(code))." }
             return "Error de GitHub (código \(code)): \(message)"
-        }
-    }
-}
-
-struct KeychainHelper {
-    static let shared = KeychainHelper()
-
-    private let service = "com.luminous.Luminous"
-
-    func save(_ value: String, for key: String) {
-        guard let data = value.data(using: .utf8) else { return }
-        let baseQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key
-        ]
-        let updateQuery: [String: Any] = [kSecValueData as String: data]
-        let status = SecItemUpdate(baseQuery as CFDictionary, updateQuery as CFDictionary)
-        if status == errSecItemNotFound {
-            var addQuery = baseQuery
-            addQuery[kSecValueData as String] = data
-            SecItemAdd(addQuery as CFDictionary, nil)
-        }
-    }
-
-    func read(_ key: String) -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else {
-            return nil
-        }
-        return String(data: data, encoding: .utf8)
-    }
-
-    func delete(_ key: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key
-        ]
-        SecItemDelete(query as CFDictionary)
-    }
-}
-
-enum GitHubAuth {
-    private static let key = "githubPat"
-
-    static var token: String {
-        get { KeychainHelper.shared.read(key) ?? "" }
-        set {
-            if newValue.isEmpty {
-                KeychainHelper.shared.delete(key)
-            } else {
-                KeychainHelper.shared.save(newValue, for: key)
-            }
         }
     }
 }
