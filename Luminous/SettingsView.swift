@@ -1,6 +1,9 @@
-import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
+#if os(iOS)
+import PhotosUI
 import UIKit
+#endif
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -11,7 +14,11 @@ struct SettingsView: View {
     @State private var justSaved = false
     @AppStorage(BackgroundStore.key) private var customBackgroundEnabled = false
     @AppStorage(BackgroundStore.brightnessKey) private var backgroundBrightness = 0.0
+    #if os(iOS)
     @State private var selectedItem: PhotosPickerItem?
+    #else
+    @State private var isImporterPresented = false
+    #endif
 
     private var brightnessLabel: String {
         let percent = Int((backgroundBrightness * 100).rounded())
@@ -22,6 +29,12 @@ struct SettingsView: View {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         return "\(version) (\(build))"
+    }
+
+    private func applyBackground(from data: Data) {
+        if BackgroundStore.save(data: data) {
+            customBackgroundEnabled = true
+        }
     }
 
     var body: some View {
@@ -37,7 +50,7 @@ struct SettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
+            .appBackgroundContainer()
             .navigationTitle("Ajustes")
             .task {
                 pat = GitHubAuth.token
@@ -56,11 +69,17 @@ struct SettingsView: View {
                 SecureField("Pega tu Personal Access Token", text: $pat)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                    .appNoTextAutocapitalization()
 
+                #if os(macOS)
+                Text("Se guarda solo en este dispositivo, en un archivo protegido (permisos 0600). No queda embebido en la app ni se sube a GitHub.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
+                #else
                 Text("Se guarda solo en este dispositivo (Keychain). No queda embebido en la app ni se sube a GitHub.")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.7))
+                #endif
 
                 Text("Para ver repos de organizaciones usa un PAT clásico con el scope «repo»: un token fine-grained solo accede al propietario con el que se creó.")
                     .font(.caption)
@@ -118,6 +137,7 @@ struct SettingsView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
 
+                #if os(iOS)
                 PhotosPicker(selection: $selectedItem, matching: .images) {
                     Label("Elegir foto de fondo", systemImage: "photo")
                         .frame(maxWidth: .infinity)
@@ -127,13 +147,27 @@ struct SettingsView: View {
                 .onChange(of: selectedItem) { _, item in
                     guard let item else { return }
                     Task {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let image = UIImage(data: data),
-                           BackgroundStore.save(image) {
-                            customBackgroundEnabled = true
-                        }
+                        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+                        applyBackground(from: data)
                     }
                 }
+                #else
+                Button {
+                    isImporterPresented = true
+                } label: {
+                    Label("Elegir foto de fondo", systemImage: "photo")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.image]) { result in
+                    guard case .success(let url) = result else { return }
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? Data(contentsOf: url) else { return }
+                    applyBackground(from: data)
+                }
+                #endif
 
                 Button("Restaurar fondo predeterminado") {
                     BackgroundStore.remove()

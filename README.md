@@ -9,6 +9,23 @@ App en SwiftUI para ver tu cuenta de GitHub con una estética Liquid Glass (iOS 
 
 Para compilar el `.ipa` se necesita una cuenta de desarrollador de Apple con su certificado y provisioning profile.
 
+## Versión de macOS (Intel)
+
+El repo incluye también una app **nativa de macOS** que comparte el mismo código de GitHub y la misma interfaz (sidebar nativa, fondo personalizado y token). No pasa por ningún traductor.
+
+- Requisitos: **macOS 26 (Tahoe)** y las **Command Line Tools** (`xcode-select --install`). No hace falta Xcode ni cuenta de desarrollador.
+- Compila en x86_64 por defecto; para Apple Silicon, `ARCH=arm64 ./build-macos.sh`.
+
+```bash
+./build-macos.sh
+open build/GitGlass.app
+```
+
+- El PAT se guarda en `~/Library/Application Support/GitGlass/github-pat` con permisos `0600` (solo tu usuario), no en el llavero. El botón **Borrar** de Ajustes lo elimina.
+- El fondo se guarda en `~/Library/Application Support/GitGlass/customBackground.jpg`.
+- La app se firma ad hoc: sirve para este Mac, no está notarizada para distribuirla a otros.
+- Se puede seguir compilando la app iOS con Xcode/CI sin tocar nada: los cambios de macOS están bajo `#if os(macOS)`.
+
 ## Qué muestra cada pestaña
 
 **Perfil**
@@ -99,7 +116,7 @@ Si algún día quieres usar Xcode 27, el label es `xcode-27` (macOS 27 + iOS 27 
 
 ```
 Luminous/
-  LuminousApp.swift      punto de entrada
+  LuminousApp.swift      punto de entrada (iOS)
   ContentView.swift      las 4 tabs y la inyección de estado
   AppModel.swift         sesión compartida (perfil, repos, contribuciones, pins)
   Models.swift           modelos REST y GraphQL
@@ -111,4 +128,9 @@ Luminous/
   RepositoriesView.swift
   ActivityView.swift
   SettingsView.swift
+
+Mac/
+  GitGlassMacApp.swift   punto de entrada (macOS)
+
+build-macos.sh           compila GitGlass.app para macOS sin Xcode
 ```

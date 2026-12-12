@@ -26,7 +26,7 @@ struct ActivityView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
+            .appBackgroundContainer()
             .navigationTitle("Actividad")
             .task {
                 guard !didLoad else { return }

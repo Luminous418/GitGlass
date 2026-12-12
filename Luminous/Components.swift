@@ -1,5 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // MARK: - Tarjetas y fondo
 
@@ -44,7 +48,7 @@ struct MeshBackground: View {
 struct AppBackground: View {
     @AppStorage(BackgroundStore.key) private var customBackgroundEnabled = false
     @AppStorage(BackgroundStore.brightnessKey) private var brightness = 0.0
-    @State private var image: UIImage?
+    @State private var image: PlatformImage?
 
     var body: some View {
         GeometryReader { proxy in
@@ -54,7 +58,7 @@ struct AppBackground: View {
 
             ZStack {
                 if customBackgroundEnabled, let image {
-                    Image(uiImage: image)
+                    Image(platformImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(width: size.width, height: size.height)
@@ -87,10 +91,71 @@ struct AppBackground: View {
     }
 
     private static var windowSize: CGSize? {
+        #if canImport(UIKit)
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap { $0.windows }
         return windows.first(where: { $0.isKeyWindow })?.bounds.size
+        #else
+        // En macOS la ventana no colapsa el título como en iOS: el tamaño del proxy sirve.
+        return nil
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+extension Image {
+    init(platformImage: UIImage) { self.init(uiImage: platformImage) }
+}
+#else
+extension Image {
+    init(platformImage: NSImage) { self.init(nsImage: platformImage) }
+}
+#endif
+
+// MARK: - Ayudas multiplataforma
+
+extension View {
+    /// Pinta el fondo de la app detrás del contenido. En macOS lo pone la ventana entera
+    /// (incluida la barra de título) desde `ContentView`.
+    @ViewBuilder
+    func appBackgroundContainer() -> some View {
+        #if canImport(UIKit)
+        containerBackground(for: .navigation) { AppBackground() }
+        #else
+        self
+        #endif
+    }
+
+    /// `.navigationBarTitleDisplayMode(.inline)` solo existe en iOS.
+    @ViewBuilder
+    func appInlineNavigationTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+
+    /// El campo del token no debe autocapitalizar ni corregir en iOS.
+    @ViewBuilder
+    func appNoTextAutocapitalization() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.never)
+        #else
+        self
+        #endif
+    }
+}
+
+extension ToolbarItemPlacement {
+    /// `topBarTrailing` no existe en macOS; `primaryAction` es su equivalente.
+    static var appTrailing: ToolbarItemPlacement {
+        #if os(macOS)
+        .primaryAction
+        #else
+        .topBarTrailing
+        #endif
     }
 }
 

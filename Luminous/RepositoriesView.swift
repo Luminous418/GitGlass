@@ -32,11 +32,11 @@ struct RepositoriesView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
+            .appBackgroundContainer()
             .navigationTitle("Repositorios")
             .searchable(text: $search, prompt: "Nombre, descripción o lenguaje")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .appTrailing) {
                     Menu {
                         Picker("Ordenar por", selection: $sort) {
                             ForEach(RepoSort.allCases) { option in
@@ -257,9 +257,9 @@ struct RepoDetailView: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .containerBackground(for: .navigation) { AppBackground() }
+        .appBackgroundContainer()
         .navigationTitle(repo.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .appInlineNavigationTitle()
         .task { await load() }
     }
 
