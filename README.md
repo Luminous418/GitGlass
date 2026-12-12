@@ -125,7 +125,7 @@ Luminous/
   AppModel.swift         sesión compartida (perfil, repos, contribuciones, pins)
   Models.swift           modelos REST y GraphQL
   GitHubService.swift    REST + GraphQL, paginación y errores
-  Stores.swift           Keychain, favoritos y fondo
+  Stores.swift           token, favoritos y fondo
   Components.swift       tarjetas, fondo, estados y mapa de calor
   LanguageColors.swift   colores oficiales de GitHub por lenguaje (generado)
   ProfileView.swift
@@ -138,3 +138,7 @@ Mac/
 
 build-macos.sh           compila GitGlass.app para macOS sin Xcode
 ```
+
+## Licencia
+
+MIT © 2026 Luminous418. Ver [LICENSE](LICENSE).
