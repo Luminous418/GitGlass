@@ -1,0 +1,59 @@
+name: Build GitGlass (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar .app (${{ matrix.arch }})
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, arm64]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Mostrar entorno
+        run: |
+          sw_vers
+          swift --version
+          xcrun --sdk macosx --show-sdk-path
+
+      - name: Compilar GitGlass.app
+        env:
+          ARCH: ${{ matrix.arch }}
+          MACOS_MIN: '26.0'
+        run: ./build-macos.sh
+
+      - name: Comprobar binario y firma
+        run: |
+          file build/GitGlass.app/Contents/MacOS/GitGlass
+          codesign --verify --deep --strict build/GitGlass.app
+
+      - name: Empaquetar ZIP
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/GitGlass.app "GitGlass-macOS-${{ matrix.arch }}.zip"
+
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GitGlass-macOS-${{ matrix.arch }}
+          path: GitGlass-macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 30

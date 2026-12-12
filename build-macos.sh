@@ -83,3 +83,11 @@ codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP" >/dev/null
 
 echo "✅ Listo: $APP"
 echo "   open \"$APP\""
+
+if [[ "${INSTALL:-0}" == "1" ]]; then
+    DEST_DIR="${DEST_DIR:-$HOME/Applications}"
+    mkdir -p "$DEST_DIR"
+    rm -rf "$DEST_DIR/$APP_NAME.app"
+    ditto "$APP" "$DEST_DIR/$APP_NAME.app"
+    echo "📦 Instalada en $DEST_DIR/$APP_NAME.app"
+fi

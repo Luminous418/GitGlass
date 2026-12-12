@@ -19,8 +19,12 @@ El repo incluye también una app **nativa de macOS** que comparte el mismo códi
 ```bash
 ./build-macos.sh
 open build/GitGlass.app
+
+# Instalarla en ~/Applications
+INSTALL=1 ./build-macos.sh
 ```
 
+- El workflow `macos-build.yml` compila el `.app` para **x86_64** y **arm64** en cada push a `main` y lo deja como artifact en Actions (también se puede lanzar a mano con *Run workflow*). Al descargarlo, macOS puede ponerle cuarentena: `xattr -dr com.apple.quarantine GitGlass.app`.
 - El PAT se guarda en `~/Library/Application Support/GitGlass/github-pat` con permisos `0600` (solo tu usuario), no en el llavero. El botón **Borrar** de Ajustes lo elimina.
 - El fondo se guarda en `~/Library/Application Support/GitGlass/customBackground.jpg`.
 - La app se firma ad hoc: sirve para este Mac, no está notarizada para distribuirla a otros.
