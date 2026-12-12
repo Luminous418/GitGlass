@@ -10,10 +10,10 @@ struct ProfileView: View {
                 content
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .containerBackground(for: .navigation) { AppBackground() }
+            .appBackgroundContainer()
             .navigationTitle("Perfil")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .appTrailing) {
                     Button {
                         if let url = URL(string: model.user?.htmlURL ?? "https://github.com") {
                             openURL(url)
