@@ -8,7 +8,9 @@ cd "$(dirname "$0")"
 
 APP_NAME="GitGlass"
 BUNDLE_ID="com.luminous.gitglass"
-VERSION="${VERSION:-3.1}"
+# La versión de macOS sigue a la del proyecto iOS (MARKETING_VERSION).
+PROJECT_VERSION="$(sed -nE 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/p' Luminous.xcodeproj/project.pbxproj | head -1)"
+VERSION="${VERSION:-${PROJECT_VERSION:-3.1}}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 ARCH="${ARCH:-x86_64}"
 MACOS_MIN="${MACOS_MIN:-26.0}"
